@@ -41,8 +41,8 @@ export default function OrderDetailPage({ orderId, currentUser, onRequireLogin, 
     }
   }, [userId, orderId, requestKey])
 
-  // GA4 purchase (Bảng 2.6): COD khi đơn vừa được ghi nhận; VNPay chỉ khi máy chủ đã xác nhận đã thanh toán
-  // (IPN/return đã kiểm tra chữ ký). trackPurchase tự chống gửi trùng theo mã đơn.
+  // GA4 purchase (Bảng 2.6): COD khi đơn vừa được ghi nhận, VNPay và SePay khi máy chủ xác nhận đã thanh toán.
+  // trackPurchase tự chống gửi trùng theo mã đơn.
   const loadedOrder = state.order
   useEffect(() => {
     if (!loadedOrder || Number(loadedOrder.id) !== Number(orderId)) return
