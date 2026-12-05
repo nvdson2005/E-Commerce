@@ -11,4 +11,8 @@ router.get('/vnpay/return', paymentController.vnpayReturn);
 router.get('/vnpay/ipn', paymentController.vnpayIpn);
 router.post('/vnpay/ipn', paymentController.vnpayIpn);
 
+const sepay = require('../controllers/sepay.controller');
+router.post('/sepay/create', authenticate, sepay.create);
+router.post('/sepay/ipn', sepay.ipn);
+
 module.exports = router;

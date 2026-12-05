@@ -35,6 +35,11 @@ module.exports = {
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   // Trang return của VNPay chuyển khách về trang đơn hàng trên frontend này.
   clientUrl: (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, ''),
+  sepay: {
+    merchantId: process.env.SEPAY_MERCHANT_ID || "",
+    secretKey: process.env.SEPAY_SECRET_KEY || "",
+    ipnSecret: process.env.SEPAY_IPN_SECRET || "",
+  },
   vnpay: {
     tmnCode: process.env.VNPAY_TMN_CODE || '',
     hashSecret: process.env.VNPAY_HASH_SECRET || '',

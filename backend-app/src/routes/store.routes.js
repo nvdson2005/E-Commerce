@@ -28,7 +28,7 @@ router.get('/info', (req, res) => {
     },
     tierDiscounts: pricing.tierDiscounts,
     payment: {
-      methods: ['cod', 'vnpay'],
+      methods: Object.values(config.sepay).every(Boolean) ? ['cod', 'sepay'] : ['cod'],
       vnpayExpireMinutes: payment.expireMinutes,
     },
     quoteValidHours: pricing.quoteValidHours,

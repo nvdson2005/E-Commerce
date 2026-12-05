@@ -21,6 +21,7 @@ export const PAYMENT_STATUS_LABELS = {
 export const PAYMENT_METHOD_LABELS = {
   cod: 'Thanh toán khi nhận hàng',
   vnpay: 'VNPay',
+  sepay: 'SePay (thử nghiệm)',
 }
 
 export const CUSTOMER_CANCELLABLE = ['pending', 'pending_payment', 'confirmed']
@@ -54,7 +55,8 @@ export function formatAddress(address) {
 
 // Mã ket-qua trên URL khi VNPay chuyển khách về (xem payment.controller vnpayReturn).
 export function describePaymentResult(code) {
-  if (!code) return null
+  if (!code || code === 'sepay') return null
+  if (code === 'sepay-link-error') return { tone: 'warning', text: 'Đơn đã tạo nhưng chưa mở được trang SePay. Bạn có thể thử thanh toán lại.' }
   if (code === '00') return { tone: 'success', text: 'VNPay báo thanh toán thành công.' }
   if (code === '24') return { tone: 'warning', text: 'Bạn đã huỷ giao dịch trên VNPay.' }
   if (code === 'chu-ky-sai') return { tone: 'error', text: 'Không xác thực được kết quả từ VNPay. Vui lòng kiểm tra lại đơn hàng.' }

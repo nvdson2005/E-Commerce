@@ -4,6 +4,47 @@ Thực hiện đúng thứ tự các bước dưới đây để demo đầy đ�
 
 ---
 
+## Reset môi trường demo trước buổi trình bày
+
+Cần Docker Compose 2.24.4 trở lên, Python 3 và Bash. Chạy tại thư mục gốc repo.
+
+```bash
+(umask 077; cp -n .env.docker.example .env.demo)
+# Mở .env.demo và đặt SQL_PASSWORD, MONGO_PASSWORD và hai khoá JWT riêng.
+# Tạo mỗi khoá JWT bằng openssl rand -hex 32.
+scripts/reset-demo.sh --confirm-reset-demo
+```
+
+Chờ dòng `Demo ready`, rồi mở `http://localhost:18083`. Lệnh xoá dữ liệu SQL Server, MongoDB và ảnh tải lên của project `binhtinhstore-demo`, chạy migration, nạp seed và đợi các dịch vụ sẵn sàng. Lệnh yêu cầu xác nhận chính xác, kiểm tra cấu hình Compose đã nội suy và từ chối volume có tên, nhãn hoặc nơi sử dụng ngoài phạm vi demo. Nếu bị ngắt đột ngột và còn thư mục khoá, chỉ gỡ khoá sau khi xác nhận reset đã dừng.
+
+Dùng ba hồ sơ trình duyệt riêng cho admin, khách chính và khách đấu giá thứ hai. Seed in thông tin đăng nhập mặc định của admin và khách chính trong log cục bộ. Khách thứ hai dùng cùng mật khẩu seed với khách chính.
+
+| Vai trò hoặc dữ liệu | Dùng trong demo |
+|---|---|
+| Quản trị | `admin@btstore.local` |
+| Khách chính | `customer@btstore.local` |
+| Khách thứ hai và người thắng phiên G.Skill | `customer3@btstore.local` |
+| Build PC | Trợ lý tích hợp, nhập “Máy văn phòng, ngân sách 25 triệu”, áp dụng cấu hình Intel Core i5-12400 và MSI PRO B760M-E DDR4 (6 món, 17.640.000 đồng từ seed) rồi xem lịch sử giá cả bộ |
+| Voucher | `DBMS10` giảm 10% cho đơn từ 1 triệu, tối đa 500.000 đồng |
+| Đơn đã giao | `DEMO-REVIEW` của khách chính, đủ điều kiện review và trong cửa sổ đổi trả 7 ngày kể từ reset |
+| Đấu giá trực tiếp | Kingston FURY Beast 32GB DDR5 5600 - lô cuối tháng, giá đầu buổi 6.400.000 đồng, 2 lượt trả giá mẫu |
+| Thanh toán sau khi thắng | G.Skill Flare X5 32GB DDR5 6000 cho Ryzen, đã đến hạn kết thúc lúc reset, giá thắng 6.800.000 đồng |
+
+1. Khách chính áp dụng cấu hình, xem lịch sử giá, thêm vào giỏ, dùng `DBMS10` và đặt COD. Ghi mã đơn và tổng tiền.
+2. Quản trị tìm mã đơn, xem phiếu giao hàng và cập nhật trạng thái. Khách kiểm tra dòng thời gian của đơn. Quản trị đối chiếu sổ kho với số lượng đã bán.
+3. Dùng hai hồ sơ khách trả giá trên phiên Kingston và theo dõi cập nhật trực tiếp. Với phiên G.Skill, mở bằng tài khoản khách thứ hai để kiểm tra quyền đặt đơn và giá thắng.
+4. Mở đơn `DEMO-REVIEW` bằng tài khoản khách chính để demo đánh giá hoặc đổi trả.
+
+Các tích hợp tuỳ chọn được nạp từ `.env.demo`. Kiểm tra cấu hình mà không hiển thị giá trị bí mật.
+
+- **GA4** bật khi `GA4_MEASUREMENT_ID` có mã `G-…` và frontend đã được build với mã đó. Kiểm tra một sự kiện `purchase` cho đơn mới trong DebugView, sau đó tải lại trang đơn và kiểm tra số sự kiện.
+- **SePay Sandbox** cần mã merchant, khoá ký và khoá IPN. Xem phần cấu hình SePay Sandbox bên dưới.
+- **OpenAI** cần `OPENAI_API_KEY` hợp lệ để thử trợ lý mua hàng và trợ lý AI ráp máy. Có thể xác nhận trạng thái trong Cài đặt trợ lý của quản trị. Build PC tích hợp chạy được khi để trống khoá.
+
+Các mục dưới đây dùng cho demo cơ sở dữ liệu hoặc khi chạy thủ công.
+
+---
+
 ## 1. Chuẩn bị Database
 
 ### SQL Server
@@ -212,3 +253,9 @@ zip -r BinhTinhStore_Submit.zip . \
 ---
 
 *Cập nhật lần cuối: Tháng 5/2026 — BinhTinhStore DBMS Assignment*
+
+### SePay Sandbox
+
+1. Kích hoạt SePay Payment Gateway Sandbox tại my.sepay.vn. Điền `SEPAY_MERCHANT_ID`, `SEPAY_SECRET_KEY` và `SEPAY_IPN_SECRET` vào file môi trường demo. Sử dụng URL công khai của website cho `PUBLIC_URL`.
+2. Trong cấu hình IPN Sandbox, chọn `SECRET_KEY`, nhập cùng giá trị `SEPAY_IPN_SECRET` và đặt URL thành `https://<demo-host>/api/v1/payments/sepay/ipn`. Khi phát triển cục bộ, có thể dùng [SePay CLI để chuyển tiếp IPN](https://developer.sepay.vn/en/agents/cli/cong-thanh-toan) đến API.
+3. Áp dụng migration `024_sepay_invoice.sql` qua lệnh migration của dự án, rồi khởi động lại backend với cấu hình mới. Thử một đơn giỏ hàng và một đơn đấu giá. Sau khi thanh toán giả lập, trang đơn hàng phải tự chuyển từ đang chờ sang đã thanh toán.

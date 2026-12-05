@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import OrderReturns from '../components/OrderReturns'
 import PageMessage from '../components/PageMessage'
-import { cancelMyOrder, createVNPayPaymentLink, fetchOrder, fetchProductsByIds } from '../api/client'
+import { cancelMyOrder, createVNPayPaymentLink, fetchOrder, fetchProductsByIds, openSePayCheckout } from '../api/client'
 import { mapApiProductToStoreProduct } from '../utils/productMapping'
 import { hrefFor } from '../hooks/useHashRoute'
 import { formatCurrency } from '../utils/format'
@@ -41,15 +41,37 @@ export default function OrderDetailPage({ orderId, currentUser, onRequireLogin, 
     }
   }, [userId, orderId, requestKey])
 
-  // GA4 purchase (Bảng 2.6): COD khi đơn vừa được ghi nhận; VNPay chỉ khi máy chủ đã xác nhận đã thanh toán
-  // (IPN/return đã kiểm tra chữ ký). trackPurchase tự chống gửi trùng theo mã đơn.
+  // GA4 purchase (Bảng 2.6): COD khi đơn vừa được ghi nhận, VNPay và SePay khi máy chủ xác nhận đã thanh toán.
+  // trackPurchase tự chống gửi trùng theo mã đơn.
   const loadedOrder = state.order
   useEffect(() => {
     if (!loadedOrder || Number(loadedOrder.id) !== Number(orderId)) return
     const codPlaced = loadedOrder.PaymentMethod === 'cod' && isNew
-    const vnpayPaid = loadedOrder.PaymentMethod === 'vnpay' && loadedOrder.PaymentStatus === 'paid' && Boolean(paymentResult)
-    if (codPlaced || vnpayPaid) trackPurchase(loadedOrder)
+    const onlinePaid = ['vnpay', 'sepay'].includes(loadedOrder.PaymentMethod) && loadedOrder.PaymentStatus === 'paid' && Boolean(paymentResult)
+    if (codPlaced || onlinePaid) trackPurchase(loadedOrder)
   }, [loadedOrder, orderId, isNew, paymentResult])
+
+  useEffect(() => {
+    if (!userId || paymentResult !== 'sepay') return undefined
+    let cancelled = false
+    let timer
+    async function refresh(attempt) {
+      try {
+        const order = await fetchOrder(orderId)
+        if (cancelled) return
+        setState({ key: requestKey, order, error: '' })
+        if (order.Status !== 'pending_payment') return
+      } catch {
+        if (cancelled) return
+      }
+      if (attempt < 9) timer = setTimeout(() => refresh(attempt + 1), 2000)
+    }
+    timer = setTimeout(() => refresh(0), 2000)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [userId, orderId, paymentResult, requestKey])
 
   if (!userId) {
     return <LoginRequired onRequireLogin={onRequireLogin} />
@@ -70,8 +92,8 @@ export default function OrderDetailPage({ orderId, currentUser, onRequireLogin, 
   }
 
   const canCancel = CUSTOMER_CANCELLABLE.includes(order.Status)
-  const canPay = order.PaymentMethod === 'vnpay' && order.Status === 'pending_payment'
-  const waitingForVNPay = order.PaymentMethod === 'vnpay' && order.PaymentStatus === 'pending' && order.Status === 'pending_payment'
+  const canPay = ['vnpay', 'sepay'].includes(order.PaymentMethod) && order.Status === 'pending_payment'
+  const waitingForPayment = ['vnpay', 'sepay'].includes(order.PaymentMethod) && order.PaymentStatus === 'pending' && order.Status === 'pending_payment'
 
   async function handleCancel() {
     if (!window.confirm('Huỷ đơn hàng này? Sản phẩm sẽ được trả lại kho.')) return
@@ -119,6 +141,10 @@ export default function OrderDetailPage({ orderId, currentUser, onRequireLogin, 
   async function handlePay() {
     setBusy(true)
     try {
+      if (order.PaymentMethod === 'sepay') {
+        await openSePayCheckout(order.id)
+        return
+      }
       const link = await createVNPayPaymentLink(order.id, `Thanh toan don hang ${order.orderCode || order.id}`)
       window.location.href = link.paymentUrl
     } catch (err) {
@@ -139,9 +165,9 @@ export default function OrderDetailPage({ orderId, currentUser, onRequireLogin, 
         </p>
       ) : null}
       <PaymentResultBanner code={paymentResult} />
-      {waitingForVNPay ? (
+      {waitingForPayment ? (
         <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Đang chờ VNPay xác nhận thanh toán.{' '}
+          Đang chờ {labelOf(PAYMENT_METHOD_LABELS, order.PaymentMethod)} xác nhận thanh toán.{' '}
           <button type="button" onClick={() => setReloadCount((count) => count + 1)} className="font-bold underline">Tải lại</button>
         </p>
       ) : null}
@@ -242,7 +268,7 @@ export default function OrderDetailPage({ orderId, currentUser, onRequireLogin, 
           <div className="mt-6 flex flex-wrap gap-3">
             {canPay ? (
               <button type="button" disabled={busy} onClick={handlePay} className="rounded-2xl bg-red-600 px-5 py-3 text-sm font-bold text-white disabled:bg-slate-300">
-                Thanh toán VNPay
+                Thanh toán {labelOf(PAYMENT_METHOD_LABELS, order.PaymentMethod)}
               </button>
             ) : null}
             {canCancel ? (

@@ -72,6 +72,9 @@ services:
       FRONTEND_INDEX_URL: http://frontend/index.html
       # Cookie refresh token chỉ gửi qua HTTPS. Trình duyệt vẫn nhận ở http://localhost; mở qua http bằng IP LAN thì đặt false.
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SEPAY_MERCHANT_ID: ${SEPAY_MERCHANT_ID:-}
+      SEPAY_SECRET_KEY: ${SEPAY_SECRET_KEY:-}
+      SEPAY_IPN_SECRET: ${SEPAY_IPN_SECRET:-}
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
       VNPAY_RETURN_URL: ${PUBLIC_URL:-http://localhost:8080}/api/v1/payments/vnpay/return

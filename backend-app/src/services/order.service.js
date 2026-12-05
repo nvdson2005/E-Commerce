@@ -13,7 +13,7 @@ const auctionService = require('./auction.service');
 const { assertShippingAddress } = require('./address.service');
 
 const allowedStatuses = ['pending', 'pending_payment', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
-const allowedPaymentMethods = ['cod', 'vnpay'];
+const allowedPaymentMethods = ['cod', 'vnpay', ...(Object.values(config.sepay).every(Boolean) ? ['sepay'] : [])];
 const customerCancellableStatuses = ['pending', 'pending_payment', 'confirmed'];
 const adminCancellableStatuses = ['pending', 'pending_payment', 'confirmed', 'processing'];
 // Tiền đã về (paid) hoặc đã về nhưng cần hoàn (refund_required): callback VNPay đến sau không đổi đơn nữa.
@@ -557,7 +557,7 @@ const lockOrderById = async (transaction, orderId, userId = null) => {
   if (userId) request.input('userId', sql.Int, Number(userId));
 
   const result = await request.query(`
-    SELECT OrderID, UserID, Status, PaymentMethod, PaymentStatus, Total, VNPayTxnRef
+    SELECT OrderID, UserID, Status, PaymentMethod, PaymentStatus, Total, VNPayTxnRef, SePayInvoice
     FROM Orders WITH (UPDLOCK, ROWLOCK)
     WHERE OrderID = @orderId ${userId ? 'AND UserID = @userId' : ''}
   `);
@@ -870,6 +870,58 @@ const parseOrderIdFromTxnRef = (txnRef) => {
  * - Thất bại ở lần thanh toán mới nhất → huỷ đơn, hoàn kho, trả voucher.
  * - Thành công nhưng đơn đã bị huỷ (ví dụ quá hạn) → đánh dấu refund_required.
  */
+const reserveSePayInvoice = async (orderId, userId, invoice) => {
+  const result = await new sql.Request(getPool())
+    .input('orderId', sql.Int, orderId)
+    .input('userId', sql.Int, userId)
+    .input('invoice', sql.NVarChar(64), invoice)
+    .input('minutes', sql.Int, config.payment.expireMinutes)
+    .query(`
+      UPDATE Orders SET SePayInvoice = COALESCE(SePayInvoice, @invoice), PaymentStatus = 'pending'
+      OUTPUT inserted.SePayInvoice, inserted.Total
+      WHERE OrderID = @orderId AND UserID = @userId AND PaymentMethod = 'sepay'
+        AND Status = 'pending_payment' AND PaymentStatus IN ('unpaid', 'pending')
+        AND DATEADD(MINUTE, @minutes, CreatedAt) > SYSDATETIME()
+    `);
+  return result.recordset[0];
+};
+
+const applySePayPayment = async ({ orderId, invoice, amount }) => {
+  const transaction = new sql.Transaction(getPool());
+  await transaction.begin(sql.ISOLATION_LEVEL.READ_COMMITTED);
+  try {
+    const order = await lockOrderById(transaction, orderId);
+    if (!order || order.PaymentMethod !== 'sepay' || order.SePayInvoice !== invoice || Number(order.Total) !== amount) {
+      await safeRollback(transaction);
+      return false;
+    }
+
+    if ((settledPaymentStatuses.includes(order.PaymentStatus) || order.PaymentStatus === 'refunded')) {
+      await safeRollback(transaction);
+      return true;
+    }
+
+    const paymentStatus = order.Status === 'cancelled' ? 'refund_required' : 'paid';
+    const status = order.Status === 'pending_payment' ? 'confirmed' : order.Status;
+    await new sql.Request(transaction)
+      .input('orderId', sql.Int, orderId)
+      .input('paymentStatus', sql.NVarChar, paymentStatus)
+      .input('status', sql.NVarChar, status)
+      .query(`
+        UPDATE Orders SET PaymentStatus = @paymentStatus, Status = @status, UpdatedAt = GETDATE()
+        WHERE OrderID = @orderId
+      `);
+    if (status !== order.Status) {
+      await recordStatusChange(transaction, { orderId, from: order.Status, to: status, by: 'payment', note: 'Thanh toán SePay thành công' });
+    }
+    await transaction.commit();
+    return true;
+  } catch (err) {
+    await safeRollback(transaction);
+    throw err;
+  }
+};
+
 const applyVNPayResult = async ({ txnRef, responseCode, transactionStatus, amount }) => {
   const orderId = parseOrderIdFromTxnRef(txnRef);
   if (!orderId) {
@@ -1221,6 +1273,8 @@ module.exports = {
   getOrderByVNPayTxnRef,
   getOrderPaymentStatus,
   applyVNPayResult,
+  reserveSePayInvoice,
+  applySePayPayment,
   getPaymentWindow,
   expireStalePayments,
   // Xuất thêm để viết unit test

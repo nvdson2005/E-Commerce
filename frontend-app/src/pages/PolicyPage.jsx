@@ -91,7 +91,7 @@ const POLICIES = [
         <Section title="3. Thanh toán">
           <Bullets items={[
             'Thanh toán khi nhận hàng (COD).',
-            `VNPay: thanh toán trong ${info.payment.vnpayExpireMinutes} phút sau khi đặt; quá hạn đơn tự huỷ, hàng trả về kho.`,
+            `Thanh toán trực tuyến trong ${info.payment.vnpayExpireMinutes} phút sau khi đặt; quá hạn đơn tự huỷ, hàng trả về kho.`,
           ]} />
         </Section>
         <Section title="4. Theo dõi đơn">
@@ -135,7 +135,7 @@ const POLICIES = [
         <Section title="3. Huỷ đơn">
           <Bullets items={[
             'Bạn tự huỷ được trên website khi đơn đang chờ xác nhận, chờ thanh toán hoặc đã xác nhận nhưng chưa đóng gói.',
-            `Đơn thanh toán VNPay không thanh toán xong trong ${info.payment.vnpayExpireMinutes} phút sẽ tự huỷ và trả hàng về kho.`,
+            `Đơn thanh toán trực tuyến chưa thanh toán sau ${info.payment.vnpayExpireMinutes} phút sẽ tự huỷ và trả hàng về kho.`,
             'Đơn đã thanh toán mà bị huỷ được hoàn tiền theo Chính sách thanh toán.',
           ]} />
         </Section>
@@ -203,9 +203,9 @@ const POLICIES = [
         <Section title="Phương thức thanh toán">
           <Bullets items={[
             'Thanh toán khi nhận hàng (COD): trả tiền mặt cho người giao.',
-            `VNPay: thẻ ATM nội địa, thẻ quốc tế hoặc QR ngân hàng qua cổng VNPay. Cần thanh toán trong ${info.payment.vnpayExpireMinutes} phút sau khi đặt, quá hạn đơn tự huỷ.`,
+            `Thanh toán trực tuyến qua cổng thanh toán hiển thị khi đặt hàng. Cần thanh toán trong ${info.payment.vnpayExpireMinutes} phút sau khi đặt, quá hạn đơn tự huỷ.`,
           ]} />
-          <p>Cửa hàng không nhận và không lưu số thẻ hay tài khoản ngân hàng của bạn; việc nhập thẻ diễn ra trên trang của VNPay.</p>
+          <p>Cửa hàng không nhận và không lưu số thẻ hay tài khoản ngân hàng của bạn; việc nhập thẻ diễn ra trên trang của nhà cung cấp thanh toán.</p>
         </Section>
         <Section title="Ưu đãi tự động">
           <Bullets items={info.tierDiscounts.map((tier) => (
@@ -215,7 +215,7 @@ const POLICIES = [
         </Section>
         <Section title="Hoàn tiền">
           <p>
-            Đơn đã thanh toán VNPay mà bị huỷ, hoặc được chấp nhận trả hàng, được hoàn về đúng phương thức đã thanh toán.
+            Đơn đã thanh toán trực tuyến mà bị huỷ, hoặc được chấp nhận trả hàng, được hoàn về đúng phương thức đã thanh toán.
             Thời gian tiền về tài khoản phụ thuộc ngân hàng của bạn. Đơn COD được hoàn bằng chuyển khoản vào tài khoản bạn cung cấp.
           </p>
         </Section>

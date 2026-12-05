@@ -146,7 +146,7 @@ const createFakeDb = () => {
       return [];
     }],
 
-    [/^SELECT OrderID, UserID, Status, PaymentMethod, PaymentStatus, Total, VNPayTxnRef FROM Orders WITH \(UPDLOCK, ROWLOCK\) WHERE OrderID = @orderId( AND UserID = @userId)?$/,
+    [/^SELECT OrderID, UserID, Status, PaymentMethod, PaymentStatus, Total, VNPayTxnRef, SePayInvoice FROM Orders WITH \(UPDLOCK, ROWLOCK\) WHERE OrderID = @orderId( AND UserID = @userId)?$/,
       ({ orderId, userId }, s) => s.orders
         .filter((o) => o.OrderID === orderId && (userId === undefined || o.UserID === userId))
         .map((o) => ({ ...o }))],
@@ -172,6 +172,12 @@ const createFakeDb = () => {
         const o = s.orders.find((x) => x.OrderID === orderId);
         Object.assign(o, { Status: 'cancelled', CancelReason: reason, PaymentStatus: paymentStatus, UpdatedAt: new Date() });
         return [{ UpdatedAt: o.UpdatedAt }];
+      }],
+
+    [/^UPDATE Orders SET PaymentStatus = @paymentStatus, Status = @status, UpdatedAt = GETDATE\(\) WHERE OrderID = @orderId$/,
+      ({ orderId, paymentStatus, status }, s) => {
+        Object.assign(s.orders.find((x) => x.OrderID === orderId), { PaymentStatus: paymentStatus, Status: status });
+        return [];
       }],
 
     [/^UPDATE Orders SET PaymentStatus = @paymentStatus, Status = @status, VNPayTxnRef = @txnRef, UpdatedAt = GETDATE\(\) WHERE OrderID = @orderId$/,
