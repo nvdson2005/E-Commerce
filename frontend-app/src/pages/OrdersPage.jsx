@@ -136,7 +136,7 @@ export default function OrdersPage({ currentUser, onRequireLogin, page = 1, paym
                   <div className="font-bold text-slate-900">{order.orderCode || `#${order.id}`}</div>
                   <div className="text-sm text-slate-500">
                     {formatDateTime(order.CreatedAt)} · {order.itemCount} sản phẩm · {labelOf(PAYMENT_METHOD_LABELS, order.PaymentMethod)}
-                    {order.PaymentMethod === 'vnpay' ? ` (${labelOf(PAYMENT_STATUS_LABELS, order.PaymentStatus)})` : ''}
+                    {['vnpay', 'sepay'].includes(order.PaymentMethod) ? ` (${labelOf(PAYMENT_STATUS_LABELS, order.PaymentStatus)})` : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-3">

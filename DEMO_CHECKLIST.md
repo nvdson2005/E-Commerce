@@ -38,7 +38,7 @@ Dùng ba hồ sơ trình duyệt riêng cho admin, khách chính và khách đ�
 Các tích hợp tuỳ chọn được nạp từ `.env.demo`. Kiểm tra cấu hình mà không hiển thị giá trị bí mật.
 
 - **GA4** bật khi `GA4_MEASUREMENT_ID` có mã `G-…` và frontend đã được build với mã đó. Kiểm tra một sự kiện `purchase` cho đơn mới trong DebugView, sau đó tải lại trang đơn và kiểm tra số sự kiện.
-- **VNPay** cần cả `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET` của sandbox. Kiểm tra thanh toán, trạng thái đơn và trang quay về. Địa chỉ loopback dùng được cho lượt quay về trên máy demo. IPN từ máy chủ VNPay cần môi trường sandbox có địa chỉ nhận callback truy cập được.
+- **SePay Sandbox** cần mã merchant, khoá ký và khoá IPN. Xem phần cấu hình SePay Sandbox bên dưới.
 - **OpenAI** cần `OPENAI_API_KEY` hợp lệ để thử trợ lý mua hàng và trợ lý AI ráp máy. Có thể xác nhận trạng thái trong Cài đặt trợ lý của quản trị. Build PC tích hợp chạy được khi để trống khoá.
 
 Các mục dưới đây dùng cho demo cơ sở dữ liệu hoặc khi chạy thủ công.
@@ -253,3 +253,9 @@ zip -r BinhTinhStore_Submit.zip . \
 ---
 
 *Cập nhật lần cuối: Tháng 5/2026 — BinhTinhStore DBMS Assignment*
+
+### SePay Sandbox
+
+1. Kích hoạt SePay Payment Gateway Sandbox tại my.sepay.vn. Điền `SEPAY_MERCHANT_ID`, `SEPAY_SECRET_KEY` và `SEPAY_IPN_SECRET` vào file môi trường demo. Sử dụng URL công khai của website cho `PUBLIC_URL`.
+2. Trong cấu hình IPN Sandbox, chọn `SECRET_KEY`, nhập cùng giá trị `SEPAY_IPN_SECRET` và đặt URL thành `https://<demo-host>/api/v1/payments/sepay/ipn`. Khi phát triển cục bộ, có thể dùng [SePay CLI để chuyển tiếp IPN](https://developer.sepay.vn/en/agents/cli/cong-thanh-toan) đến API.
+3. Áp dụng migration `024_sepay_invoice.sql` qua lệnh migration của dự án, rồi khởi động lại backend với cấu hình mới. Thử một đơn giỏ hàng và một đơn đấu giá. Sau khi thanh toán giả lập, trang đơn hàng phải tự chuyển từ đang chờ sang đã thanh toán.

@@ -458,3 +458,25 @@ test('Hot Deal hết giờ hoặc giá KM không thấp hơn giá niêm yết th
   const quote = await orderService.quoteCart([{ productId: 10, quantity: 1 }, { productId: 20, quantity: 1 }]);
   assert.deepEqual(quote.items.map((line) => [line.unitPrice, line.promotionId]), [[1000000, null], [9000000, null]]);
 });
+
+test('SePay confirms only a matching invoice and amount and handles repeated and late IPNs', async () => {
+  const { orderService, db } = setup();
+  db.store.orders.push(
+    { OrderID: 1, PaymentMethod: 'sepay', SePayInvoice: 'invoice-1', Total: 50000, Status: 'pending_payment', PaymentStatus: 'pending' },
+    { OrderID: 2, PaymentMethod: 'sepay', SePayInvoice: 'invoice-2', Total: 50000, Status: 'cancelled', PaymentStatus: 'expired' },
+  );
+  const payment = { orderId: 1, invoice: 'invoice-1', amount: 50000 };
+  assert.equal(await orderService.applySePayPayment({ ...payment, invoice: 'wrong' }), false);
+  assert.equal(await orderService.applySePayPayment({ ...payment, amount: 49999 }), false);
+  assert.equal(db.store.orders[0].PaymentStatus, 'pending');
+  assert.equal(await orderService.applySePayPayment(payment), true);
+  assert.equal(await orderService.applySePayPayment(payment), true);
+  assert.equal(db.store.orders[0].Status, 'confirmed');
+  assert.equal(db.store.orders[0].PaymentStatus, 'paid');
+  assert.equal(await orderService.applySePayPayment({ ...payment, orderId: 2, invoice: 'invoice-2' }), true);
+  assert.equal(db.store.orders[1].Status, 'cancelled');
+  assert.equal(db.store.orders[1].PaymentStatus, 'refund_required');
+  db.store.orders[1].PaymentStatus = 'refunded';
+  assert.equal(await orderService.applySePayPayment({ ...payment, orderId: 2, invoice: 'invoice-2' }), true);
+  assert.equal(db.store.orders[1].PaymentStatus, 'refunded');
+});

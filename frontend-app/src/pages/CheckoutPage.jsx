@@ -3,7 +3,7 @@ import PageMessage from '../components/PageMessage'
 import PriceSummary, { VoucherField } from '../components/PriceSummary'
 import {
   createOrder,
-  createVNPayPaymentLink,
+  openSePayCheckout,
   fetchMe,
   fetchProvinces,
   saveDefaultAddress,
@@ -176,20 +176,13 @@ export default function CheckoutPage({
       }
 
       // Xoá giỏ (onOrderPlaced) ngay trước khi rời trang, để trang này không kịp hiện "giỏ trống".
-      if (paymentMethod === 'vnpay') {
-        let paymentUrl = null
+      if (paymentMethod === 'sepay') {
         try {
-          const link = await createVNPayPaymentLink(order.orderId, `Thanh toan don hang ${order.orderCode || order.orderId}`)
-          paymentUrl = link.paymentUrl
+          await openSePayCheckout(order.orderId)
         } catch {
-          paymentUrl = null
+          navigate(`/don-hang/${order.orderId}?ket-qua=sepay-link-error`)
         }
         onOrderPlaced(order)
-        if (paymentUrl) {
-          window.location.href = paymentUrl
-        } else {
-          navigate(`/don-hang/${order.orderId}?ket-qua=loi-tao-link`)
-        }
         return
       }
 
@@ -293,7 +286,9 @@ export default function CheckoutPage({
           <h2 className="text-xl font-black text-slate-900">Phương thức thanh toán</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <PaymentOption value="cod" current={paymentMethod} onChange={setPaymentMethod} title="Thanh toán khi nhận hàng (COD)" description="Trả tiền mặt cho người giao hàng." />
-            <PaymentOption value="vnpay" current={paymentMethod} onChange={setPaymentMethod} title="VNPay" description="Thẻ ATM, thẻ quốc tế hoặc QR ngân hàng. Đơn tự huỷ nếu không thanh toán trong 30 phút." />
+            {storeInfo?.payment?.methods?.includes('sepay') ? (
+              <PaymentOption value="sepay" current={paymentMethod} onChange={setPaymentMethod} title="Thanh toán qua SePay (thử nghiệm)" description="Thanh toán giả lập, không chuyển tiền thật." />
+            ) : null}
           </div>
         </section>
       </div>
@@ -359,7 +354,7 @@ export default function CheckoutPage({
           disabled={submitting}
           className="mt-5 w-full rounded-2xl bg-red-600 px-5 py-4 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-slate-400"
         >
-          {submitting ? 'Đang đặt hàng...' : paymentMethod === 'vnpay' ? 'Đặt hàng và thanh toán VNPay' : 'Đặt hàng'}
+          {submitting ? 'Đang đặt hàng...' : paymentMethod === 'sepay' ? 'Đặt hàng và thanh toán SePay' : 'Đặt hàng'}
         </button>
         <p className="mt-3 text-xs text-slate-500">Số tiền cuối cùng do hệ thống tính lại khi tạo đơn.</p>
       </aside>
